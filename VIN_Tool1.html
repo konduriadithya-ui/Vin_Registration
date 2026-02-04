@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Company VIN Portal - Professional Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        /* Fancy Dashboard Styling */
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 1100px; background: white; min-height: 100vh; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        header { background: #1a237e; color: white; padding: 25px; text-align: center; }
+        .status-bar { background: #e8f0fe; padding: 10px; font-size: 12px; text-align: center; border-bottom: 1px solid #d0d7de; }
+        .search-section { padding: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; border-bottom: 1px solid #eee; }
+        .input-box label { display: block; font-weight: bold; margin-bottom: 8px; color: #444; }
+        input { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 16px; }
+        .btn-group { padding: 0 40px 40px; display: flex; gap: 15px; }
+        .btn { flex: 1; padding: 18px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; }
+        .btn-search { background: #283593; color: white; }
+        .btn-print { background: #546e7a; color: white; }
+        #results { display: none; padding: 40px; animation: fadeIn 0.5s; }
+        .data-display { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .data-item { background: #f8f9fa; padding: 15px; border-radius: 6px; border-left: 5px solid #1a237e; }
+        .data-item small { color: #777; text-transform: uppercase; font-size: 11px; }
+        .data-item div { font-size: 18px; font-weight: 600; margin-top: 5px; }
+        @media print { .no-print { display: none; } .app-container { box-shadow: none; width: 100%; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>VIN REGISTRATION SYSTEM</h1>
+        <p>Enterprise Compliance Dashboard</p>
+    </header>
+
+    <div class="status-bar" id="loadStatus">⏳ Connecting to Database...</div>
+
+    <div class="search-section no-print">
+        <div class="input-box">
+            <label>Chassis Number</label>
+            <input type="text" id="chassisInp" placeholder="Enter Chassis">
+        </div>
+        <div class="input-box">
+            <label>Measured TARE (kg)</label>
+            <input type="number" id="tareInp" placeholder="0.00">
+        </div>
+        <div class="input-box">
+            <label>Measured BALL (kg)</label>
+            <input type="number" id="ballInp" placeholder="0.00">
+        </div>
+    </div>
+
+    <div class="btn-group no-print">
+        <button class="btn btn-search" onclick="performSearch()">SEARCH & SYNC</button>
+        <button class="btn btn-print" onclick="window.print()">PRINT CERTIFICATE</button>
+    </div>
+
+    <div id="results">
+        <h2 style="border-bottom: 2px solid #1a237e; padding-bottom: 10px;">Vehicle Compliance Report</h2>
+        <div class="data-display" id="dataGrid"></div>
+    </div>
+</div>
+
+<script>
+    let db = [];
+    const SHEET_URL = 'YOUR_GOOGLE_SHEET_CSV_LINK_HERE'; // https://docs.google.com/spreadsheets/d/e/2PACX-1vQDwX7HThkJ-LalG_lePPv-mH24Zt4FtCTdMnr3Gz4FD8ceXT3P5B_QpHU3LPSGd1Gx1VHEdYUjwUC8/pub?output=csv
+
+    // Auto-load data in background
+    window.onload = function() {
+        if(SHEET_URL === 'YOUR_GOOGLE_SHEET_CSV_LINK_HERE') {
+            document.getElementById('loadStatus').innerHTML = "❌ Error: Google Sheet Link Not Set";
+            return;
+        }
+        Papa.parse(SHEET_URL, {
+            download: true,
+            header: true,
+            complete: function(results) {
+                db = results.data;
+                document.getElementById('loadStatus').innerHTML = "✅ Database Connected: " + db.length + " Records Synced";
+            }
+        });
+    };
+
+    function performSearch() {
+        const val = document.getElementById('chassisInp').value.trim().toUpperCase();
+        const vehicle = db.find(row => (row['Chassis '] || row['Chassis']).toUpperCase().trim() === val);
+
+        if(vehicle) {
+            const grid = document.getElementById('dataGrid');
+            const mTare = document.getElementById('tareInp').value || vehicle['TARE'];
+            const mBall = document.getElementById('ballInp').value || vehicle['BALL'];
+
+            grid.innerHTML = `
+                <div class="data-item"><small>VIN</small><div>${vehicle['VIN (#)']}</div></div>
+                <div class="data-item"><small>Type</small><div>${vehicle['Type of Van']}</div></div>
+                <div class="data-item"><small>ATM Rating</small><div>${vehicle['ATM']} kg</div></div>
+                <div class="data-item"><small>GTM Rating</small><div>${vehicle['GTM']} kg</div></div>
+                <div class="data-item"><small>Measured TARE</small><div>${mTare} kg</div></div>
+                <div class="data-item"><small>Measured BALL</small><div>${mBall} kg</div></div>
+                <div class="data-item"><small>Certificate</small><div>${vehicle['Certificate No']}</div></div>
+                <div class="data-item"><small>Tyre Size</small><div>${vehicle['TYRE SIZE']}</div></div>
+            `;
+            document.getElementById('results').style.display = 'block';
+            
+            // Logic to save data to a database would be a fetch() call to a Google Script here
+            console.log("Saving inputs to history log...");
+        } else {
+            alert("Chassis not found in Cloud Database.");
+        }
+    }
+</script>
+</body>
+</html>
